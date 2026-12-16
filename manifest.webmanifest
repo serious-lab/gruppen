@@ -1,0 +1,7 @@
+{
+ "name":"Gruppen-Zufall","short_name":"Gruppen","lang":"de",
+ "description":"Schülerinnen und Schüler per Zufall in Gruppen einteilen – mit Ausschlüssen und mehreren Klassen.",
+ "start_url":"./","scope":"./","display":"standalone","orientation":"any",
+ "background_color":"#fffdf6","theme_color":"#ffd23f",
+ "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-512-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]
+}

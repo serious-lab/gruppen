@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gruppen-Zufall</title>
+<meta name="claude:search" content="Ein Werkzeug für Lehrkräfte, das Schülerinnen und Schüler per Zufall in Gruppen einteilt. Man legt mehrere Klassen an, wählt Gruppengröße oder Gruppenanzahl, markiert Fehlende und hinterlegt benannte Ausschluss-Sets, damit bestimmte Personen nie zusammen landen. Die Gruppen erscheinen als große Karten, auch im Vollbild für den Beamer, oder werden nach dem Leeren vor der Klasse sichtbar neu gemischt. Ähnlich einem Gruppengenerator oder Losverfahren für den Unterricht.">
+<meta name="theme-color" content="#ffd23f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gruppen">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&family=Inter:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fffdf6,#16140f);--ink:light-dark(#17150f,#f4f1e6);--sun:light-dark(#ffd23f,#e3b52b);--card:light-dark(#fff,#221f17);--line:light-dark(#e7e0c8,#3b3529);--acc:light-dark(#d9401f,#ff6d4c);--mut:light-dark(#6b6553,#b5ad95);--soft:light-dark(#fff4c7,#2b2619)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Rubik,Inter,sans-serif;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:9px 11px;width:100%}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.btn{min-height:44px;padding:8px 16px;border-radius:12px;border:2px solid var(--ink);background:var(--card);font-weight:600;cursor:pointer}
+.btn.pri{background:var(--ink);color:var(--bg)}.btn.acc{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+.hint{color:var(--mut);font-size:14px;margin:8px 0 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#top{background:var(--sun);color:#17150f;padding:18px max(16px,calc(50% - 620px)) 0}
+#top .row{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+#top h1{font-size:clamp(30px,5vw,46px);font-weight:800;letter-spacing:-.01em}
+#top .cls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#top select{width:auto;max-width:60vw;background:#fff;color:#17150f;border-color:#17150f;font-weight:600}
+#top .btn{border-color:#17150f;background:#fff;color:#17150f}
+nav{display:flex;gap:4px;margin-top:14px;overflow-x:auto}
+nav button{border:0;background:transparent;color:#17150f;font-weight:700;padding:12px 16px;border-radius:12px 12px 0 0;cursor:pointer;min-height:44px;flex:none}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+</style>
+<header id="top">
+ <div class="row">
+  <h1>Gruppen-Zufall</h1>
+  <div class="cls"><label for="selK" style="font-weight:600">Klasse</label><select id="selK"></select><button class="btn" id="neuK">+ Klasse</button></div>
+ </div>
+ <nav role="tablist">
+  <button data-t="los" aria-selected="true">Auslosen</button>
+  <button data-t="klasse">Klasse</button>
+  <button data-t="aus">Ausschlüsse</button>
+  <button data-t="daten">Daten</button>
+ </nav>
+</header>
+
+<style>
+main{padding:22px max(16px,calc(50% - 620px)) 48px}
+.tab[hidden]{display:none}
+.los{display:grid;grid-template-columns:minmax(0,330px) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.los{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:18px}
+.panel h2{font-size:22px;margin-bottom:12px}.panel h3{font-size:16px;margin:16px 0 8px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--ink);border-radius:12px;overflow:hidden}
+.seg button{border:0;background:transparent;min-height:44px;font-weight:600;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.step{display:flex;align-items:center;gap:10px;margin-top:12px}
+.step button{width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);background:var(--card);font-size:24px;font-weight:700;cursor:pointer;flex:none}
+.step output{font:800 40px/1 Rubik,sans-serif;min-width:54px;text-align:center}
+.step span{color:var(--mut);font-size:14px}
+.chk{display:flex;gap:10px;align-items:flex-start;margin-top:10px;cursor:pointer}
+.chk input{width:22px;height:22px;flex:none;margin:2px 0 0;accent-color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:2px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;min-height:38px;cursor:pointer;font-size:15px}
+.chip.off{text-decoration:line-through;color:var(--mut);border-style:dashed}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#go{width:100%;margin-top:18px;min-height:58px;font-size:20px;font-family:Rubik,sans-serif;font-weight:700;border-radius:16px}
+</style>
+<main>
+<section class="tab" id="t-los">
+ <div class="los">
+  <div class="panel" id="ctl">
+   <h2>Einstellungen</h2>
+   <div class="seg" role="group" aria-label="Einteilen nach"><button data-m="size">Gruppengröße</button><button data-m="count">Anzahl Gruppen</button></div>
+   <div class="step"><button id="minus" aria-label="weniger">−</button><output id="num">4</output><button id="plus" aria-label="mehr">+</button><span id="numLbl"></span></div>
+   <div id="restBox">
+    <h3>Wenn es nicht aufgeht</h3>
+    <select id="rest">
+     <option value="spread">Übrige verteilen (größere Gruppen)</option>
+     <option value="smaller">Mehr, dafür kleinere Gruppen</option>
+     <option value="own">Übrige als eigene Restgruppe</option>
+    </select>
+   </div>
+   <details id="more"><summary>Weitere Einstellungen</summary>
+   <label for="setSel" style="display:block;font-weight:600;margin:10px 0 6px">Ausschluss-Set</label>
+   <select id="setSel"></select>
+   <label class="chk"><input type="checkbox" id="avoid"> <span>Partner der letzten Einteilung möglichst nicht wiederholen</span></label>
+   <label class="chk"><input type="checkbox" id="speaker"> <span>Pro Gruppe eine Sprecherin oder einen Sprecher auslosen</span></label>
+   </details>
+   <h3>Anwesend <span id="presCnt" style="font-weight:400;color:var(--mut)"></span></h3>
+   <div class="chips" id="pres"></div>
+   <p class="hint">Antippen, wer heute fehlt. <button class="chip" id="allIn" style="min-height:32px;padding:2px 10px">Alle da</button></p>
+   <button class="btn acc" id="go">Gruppen auslosen</button>
+   <button class="btn" id="go2">Gruppen leeren</button>
+  </div>
+  <div><div id="res"></div><details id="hist"></details></div>
+ </div>
+</section>
+
+<style>
+#res .bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin-bottom:14px}
+#res .meta{color:var(--mut);font-size:15px}
+#res .acts{display:flex;gap:8px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.grp{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:16px 18px;animation:pop .45s both}
+.grp header{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.grp .no{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:800 20px Rubik,sans-serif;color:#17150f;flex:none}
+.grp h3{font-size:19px}.grp small{color:var(--mut);margin-left:auto}
+.grp ul{list-style:none;margin:0;padding:0}
+.grp li{font-size:18px;font-weight:600;padding:5px 0;border-top:1px solid var(--line)}
+.grp li:first-child{border-top:0}
+.grp .sp{font-size:12px;font-weight:700;color:#fff;background:var(--acc);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+@keyframes pop{from{opacity:0;transform:translateY(12px) scale(.96)}}
+.warn{border:2px solid var(--acc);background:var(--soft);border-radius:14px;padding:12px 14px;margin-bottom:14px}
+.empty{border:2px dashed var(--line);border-radius:18px;padding:40px 20px;text-align:center;color:var(--mut)}
+.smpl{font-size:13px;color:var(--mut);margin:10px 0 0}
+#hist{margin-top:22px}#hist summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+#hist li{margin:6px 0}
+body.beam #top,body.beam #ctl,body.beam #res .acts,body.beam #hist,body.beam .smpl{display:none}
+body.beam main{padding:20px}body.beam .los{grid-template-columns:minmax(0,1fr)}
+body.beam #res{background:var(--bg);min-height:100vh;padding:10px}
+body.beam .grid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+body.beam .grp li{font-size:clamp(20px,2.2vw,30px)}body.beam .grp h3{font-size:24px}
+#go2{width:100%;margin-top:8px}
+.live{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;background:var(--sun);color:#17150f;border-radius:18px;padding:16px 18px;margin-bottom:14px}
+.pulled{display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap;min-height:48px}
+.pulled span{font:800 clamp(28px,4vw,52px)/1.05 Rubik,sans-serif;animation:pop .4s both}
+.pulled small{font-size:18px;font-weight:600}
+.lbtn{display:flex;gap:8px;flex-wrap:wrap}
+.live .btn{border-color:#17150f;background:#fff;color:#17150f}.live .btn.acc{background:#17150f;color:#fff}
+.lv .grp{animation:none}
+.grp li.slot{height:38px;border-top:1px dashed var(--line)}.grp li.slot:first-child{border-top:0}
+.grp li.spin{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#more{margin-top:16px;border-top:2px solid var(--line);padding-top:6px}#more summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+body.beam .grp li.slot{height:clamp(41px,3.4vw,57px)}body.beam .pulled span{font-size:clamp(36px,5vw,72px)}
+#exitB{display:none;position:fixed;top:12px;right:12px;z-index:5}body.beam #exitB{display:block}
+</style>
+<button class="btn pri" id="exitB">Vollbild beenden</button>
+
+<style>
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:20px;align-items:start}
+.rules{list-style:none;margin:0;padding:0}
+.rules li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
+.rules li:first-child{border-top:0}
+.x{border:2px solid var(--line);background:var(--card);border-radius:10px;min-width:44px;min-height:44px;cursor:pointer;font-weight:700}
+.sets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+dialog{border:0;border-radius:18px;padding:22px;background:var(--card);color:var(--ink);width:min(440px,92vw)}
+dialog::backdrop{background:#0008}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;max-width:90vw}
+#toast.show{opacity:1}
+</style>
+<section class="tab" id="t-klasse" hidden>
+ <div class="two">
+  <div class="panel">
+   <h2>Klasse</h2>
+   <label>Name der Klasse<input id="kName"></label>
+   <label style="display:block;margin-top:12px">Schülerinnen und Schüler <small style="color:var(--mut)">eine Person pro Zeile</small><textarea id="kList" rows="16"></textarea></label>
+   <div class="row2"><button class="btn pri" id="kSave">Übernehmen</button><span id="kCnt" class="hint" style="margin:auto 0"></span></div>
+   <p class="hint">Ausschlüsse und Fehlende bleiben erhalten, solange ein Name gleich geschrieben bleibt.</p>
+  </div>
+  <div class="panel">
+   <h2>Klasse verwalten</h2>
+   <p style="margin:0">Jede Klasse hat eigene Namen, Ausschluss-Sets und Einstellungen.</p>
+   <div class="row2"><button class="btn" id="kDup">Als Kopie anlegen</button><button class="btn" id="kDel">Klasse löschen</button></div>
+   <h3 style="margin-top:20px">Namen übernehmen</h3>
+   <p class="hint" style="margin-top:0">Aus dem Sitzplan-Generator: dort unter „Daten“ eine Sicherung kopieren und hier unter „Daten“ einfügen. Klassen, Namen und Ausschlüsse werden übernommen.</p>
+  </div>
+ </div>
+</section>
+
+<section class="tab" id="t-aus" hidden>
+ <div class="two">
+  <div class="panel">
+   <h2>Ausschluss-Sets</h2>
+   <p style="margin:0 0 12px">Ein Set ist eine gespeicherte Zusammenstellung von Regeln, z. B. „Standard“, „Sport“ oder „Klassenarbeit“. Beim Auslosen wählst du unter „Weitere Einstellungen“, welches gilt. In der Auslosung selbst ist davon nichts zu sehen.</p>
+   <div id="lastChk"></div>
+   <div class="sets" id="sets"></div>
+   <div id="setEdit"></div>
+  </div>
+  <div class="panel">
+   <h2>Neue Regel</h2>
+   <p style="margin:0 0 12px">Personen antippen, die nicht zusammen in eine Gruppe sollen. Bei mehr als zwei Personen landen keine zwei davon in derselben Gruppe.</p>
+   <div class="chips" id="pick"></div>
+   <div class="row2"><button class="btn pri" id="addRule" disabled>Regel hinzufügen</button><button class="btn" id="clrPick">Auswahl leeren</button></div>
+  </div>
+ </div>
+</section>
+
+<section class="tab" id="t-daten" hidden>
+ <div class="two">
+  <div class="panel">
+   <h2>Nur auf diesem Gerät</h2>
+   <p style="margin:0">Alle Klassen und Einstellungen liegen nur im Speicher dieses Browsers. Nichts wird an einen Server geschickt. Auf einem anderen Gerät oder nach dem Löschen der Browserdaten ist alles weg, darum ab und zu sichern.</p>
+   <div class="row2"><button class="btn pri" id="bCopy">Sicherung kopieren</button><button class="btn" id="bDown" hidden>Sicherung herunterladen</button></div>
+  </div>
+  <div class="panel">
+   <h2>Einspielen</h2>
+   <p style="margin:0 0 10px">Eine Sicherung dieser App oder des Sitzplan-Generators einfügen oder als Datei wählen.</p>
+   <textarea id="imp" rows="7" placeholder="Sicherung hier einfügen" aria-label="Sicherung"></textarea>
+   <label style="display:block;margin-top:10px">oder Datei<input type="file" id="impF" accept=".json,.txt,application/json"></label>
+   <div class="row2"><button class="btn pri" id="impAdd">Klassen hinzufügen</button><button class="btn" id="impRep">Alles ersetzen</button></div>
+   <p class="hint" id="impMsg"></p>
+  </div>
+ </div>
+</section>
+</main>
+
+<dialog id="dlg"><form method="dialog"><h2 id="dT" style="font-size:22px;margin-bottom:12px"></h2><div id="dB"></div><div class="row2" style="justify-content:flex-end"><button class="btn" value="no">Abbrechen</button><button class="btn pri" value="ok" id="dOk"></button></div></form></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const K='gruppen-zufall-v1';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const rnd=n=>Math.floor(Math.random()*n);
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const COL=['#ffd23f','#7fd1ff','#ff9f80','#a6e3a1','#d7b4ff','#ffb3d1','#9ee6dc','#ffc670','#b9c8ff','#e8e08a'];
+const SAMPLE=['Lena Hofmann','Jonas Weber','Mia Schäfer','Elias Krüger','Emma Wolf','Noah Schulz','Hannah Becker','Paul Richter','Lea Zimmermann','Ben Hartmann','Sophie Lange','Finn Koch','Marie Braun','Luis Neumann','Clara Vogel','Emil Fuchs','Ida Schmitt','Leon Keller','Ella Roth','Anton Busch','Nele Frank','Jakob Haas','Lina Berger','Theo Engel'];
+
+function newClass(name,names=[]){const set={id:uid(),name:'Standard',rules:[]};
+ return{id:uid(),name,students:names.map(n=>({id:uid(),name:n})),sets:[set],absent:[],cfg:{mode:'size',size:4,count:6,rest:'spread',set:set.id,avoid:true,speaker:false},history:[]}}
+function fix(c){const d=newClass('');c.id=c.id||uid();c.name=String(c.name||'Klasse');
+ c.students=(c.students||[]).filter(s=>s&&s.name).map(s=>({id:String(s.id||uid()),name:String(s.name)}));
+ const ids=new Set(c.students.map(s=>s.id));
+ c.sets=(Array.isArray(c.sets)&&c.sets.length?c.sets:d.sets).map(s=>({id:String(s.id||uid()),name:String(s.name||'Set'),rules:(s.rules||[]).map(r=>r.map(String).filter(id=>ids.has(id))).filter(r=>r.length>1)}));
+ c.absent=(c.absent||[]).filter(id=>ids.has(id));c.cfg=Object.assign(d.cfg,c.cfg||{});
+ if(c.cfg.set&&!c.sets.some(s=>s.id===c.cfg.set))c.cfg.set=c.sets[0].id;
+ c.history=Array.isArray(c.history)?c.history.slice(0,10):[];return c}
+
+let S=null;
+try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
+if(!S||!Array.isArray(S.classes)||!S.classes.length){
+ const c=newClass('Beispielklasse 7a',SAMPLE);c.sample=true;const s=c.students;
+ c.sets[0].rules=[[s[1].id,s[5].id],[s[3].id,s[11].id,s[17].id]];
+ c.sets.push({id:uid(),name:'Sport',rules:[[s[7].id,s[9].id]]});
+ S={classes:[c],active:c.id};
+}else S.classes=S.classes.map(fix);
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const C=()=>S.classes.find(c=>c.id===S.active)||S.classes[0];
+const nm=(c,id)=>(c.students.find(s=>s.id===id)||{name:'?'}).name;
+let tab='los',pick=[],curSet=null,shown=null;
+
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2600)}
+function ask(title,body,ok){return new Promise(res=>{const d=$('#dlg');$('#dT').textContent=title;$('#dB').innerHTML=body;$('#dOk').textContent=ok;
+ d.onclose=()=>res(d.returnValue==='ok');d.returnValue='';try{d.showModal()}catch(e){res(false)}})}
+
+/* ---------- Einteilung ---------- */
+function sizes(n,cfg){if(n<1)return[];let g;
+ if(cfg.mode==='count')g=Math.min(Math.max(1,cfg.count|0),n);
+ else{const k=Math.max(1,cfg.size|0);
+  if(cfg.rest==='own'){g=Math.ceil(n/k);const a=Array(g).fill(k);a[g-1]=n-(g-1)*k;return a}
+  g=cfg.rest==='smaller'?Math.ceil(n/k):Math.max(1,Math.floor(n/k))}
+ const a=Array(g).fill(Math.floor(n/g));for(let i=0;i<n%g;i++)a[i]++;return a}
+function draw(c){
+ const ids=c.students.map(s=>s.id).filter(id=>!c.absent.includes(id)),n=ids.length,sz=sizes(n,c.cfg);
+ if(!sz.length)return null;
+ const idx=new Map(ids.map((id,i)=>[id,i])),set=c.sets.find(s=>s.id===c.cfg.set);
+ const rules=(set?set.rules:[]).map(r=>r.filter(id=>idx.has(id))).filter(r=>r.length>1),R=rules.map(r=>r.map(id=>idx.get(id)));
+ const P=[];if(c.cfg.avoid&&c.history[0])c.history[0].groups.forEach(g=>g.forEach((a,i)=>g.slice(i+1).forEach(b=>{if(idx.has(a)&&idx.has(b))P.push([idx.get(a),idx.get(b)])})));
+ const gi=[];sz.forEach((s,g)=>{for(let i=0;i<s;i++)gi.push(g)});
+ const cost=A=>{let v=0;for(const r of R){const m={};for(const i of r)m[A[i]]=(m[A[i]]||0)+1;for(const k in m)v+=m[k]*(m[k]-1)/2}let p=0;for(const[a,b]of P)if(A[a]===A[b])p++;return v*1000+p};
+ let best=null,bc=Infinity;
+ for(let t=0;t<40&&bc>0;t++){const A=shuffle(gi.slice());let cc=cost(A);
+  for(let it=0;it<5000&&cc>0;it++){const i=rnd(n),j=rnd(n);if(A[i]===A[j])continue;[A[i],A[j]]=[A[j],A[i]];const nc=cost(A);if(nc<=cc)cc=nc;else[A[i],A[j]]=[A[j],A[i]]}
+  if(cc<bc){bc=cc;best=A.slice()}}
+ const groups=sz.map(()=>[]);best.forEach((g,i)=>groups[g].push(ids[i]));groups.forEach(shuffle);shuffle(groups);
+ const bad=rules.filter(r=>groups.some(g=>r.filter(id=>g.includes(id)).length>1));
+ return{t:Date.now(),groups,bad,rep:bc%1000,set:set?set.name:null,sp:!!c.cfg.speaker}}
+
+/* ---------- Render ---------- */
+function renderTop(){$('#selK').innerHTML=S.classes.map(c=>`<option value="${esc(c.id)}"${c.id===C().id?' selected':''}>${esc(c.name)}</option>`).join('');
+ $$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab));$$('.tab').forEach(s=>s.hidden=s.id!=='t-'+tab)}
+function renderCtl(){const c=C(),f=c.cfg,count=f.mode==='count';
+ $$('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===f.mode));
+ $('#num').textContent=count?f.count:f.size;
+ const n=c.students.length-c.absent.length,sz=sizes(n,f);
+ $('#numLbl').textContent=(count?'Gruppen':'pro Gruppe')+(sz.length?` → ${sz.length} ${sz.length===1?'Gruppe':'Gruppen'} (${[...new Set(sz)].sort((a,b)=>b-a).join('/')} Pers.)`:'');
+ $('#restBox').hidden=count;$('#rest').value=f.rest;
+ $('#setSel').innerHTML='<option value="">Keine Ausschlüsse</option>'+c.sets.map(s=>`<option value="${esc(s.id)}"${s.id===f.set?' selected':''}>${esc(s.name)}</option>`).join('');
+ if(!f.set)$('#setSel').value='';
+ $('#avoid').checked=f.avoid;$('#speaker').checked=f.speaker;
+ $('#pres').innerHTML=c.students.map(s=>`<button class="chip${c.absent.includes(s.id)?' off':''}" data-p="${esc(s.id)}" aria-pressed="${!c.absent.includes(s.id)}">${esc(s.name)}</button>`).join('')||'<span class="hint">Noch keine Namen – unter „Klasse“ eintragen.</span>';
+ $('#presCnt').textContent=`${n} von ${c.students.length}`;$('#go').disabled=n<1}
+let blank=false,anim=null;
+const head=(i,k)=>`<header><span class="no" style="background:${COL[i%COL.length]}">${i+1}</span><h3>Gruppe ${i+1}</h3><small>${k}</small></header>`;
+function renderRes(){const c=C(),r=shown,el=$('#res');if(anim)return;
+ if(blank){const n=c.students.length-c.absent.length,sz=sizes(n,c.cfg);
+  el.innerHTML=`<div class="bar"><div class="meta">${sz.length} ${sz.length===1?'Gruppe':'Gruppen'} · ${n} Personen</div><div class="acts"><button class="btn pri" id="beam">Vollbild</button></div></div>
+  <div class="live"><div class="pulled"><small>Alle Gruppen sind leer.</small></div><div class="lbtn"><button class="btn acc" id="drawNow"${n?'':' disabled'}>Jetzt auslosen</button></div></div>
+  <div class="grid lv">${sz.map((k,i)=>`<div class="grp">${head(i,k)}<ul>${'<li class="slot"></li>'.repeat(k)}</ul></div>`).join('')}</div>`;renderHist();return}
+ if(!r){el.innerHTML=`<div class="empty"><h2 style="font-size:26px;color:var(--ink)">Bereit</h2><p>Einstellungen wählen und auf „Gruppen auslosen“ tippen.</p></div>`+(c.sample?'<p class="smpl">Beispielklasse mit erfundenen Namen. Lege über „+ Klasse“ deine eigene an.</p>':'');renderHist();return}
+ const tm=new Date(r.t).toLocaleTimeString('de-DE');
+ el.innerHTML=`<div class="bar"><div class="meta">${r.groups.length} ${r.groups.length===1?'Gruppe':'Gruppen'} · ${r.groups.flat().length} Personen · ausgelost um ${tm} Uhr</div>
+ <div class="acts"><button class="btn" id="again">Neu mischen</button><button class="btn" id="clear">Gruppen leeren</button><button class="btn" id="cp">Kopieren</button><button class="btn pri" id="beam">Vollbild</button></div></div>
+ <div class="grid">${r.groups.map((g,i)=>`<div class="grp" style="animation-delay:${i*70}ms">${head(i,g.length)}<ul>${g.map((id,k)=>`<li>${esc(nm(c,id))}${r.sp&&k===0?'<span class="sp">Sprecher/in</span>':''}</li>`).join('')}</ul></div>`).join('')}</div>`
+ +(c.sample?'<p class="smpl">Beispielklasse mit erfundenen Namen. Lege über „+ Klasse“ deine eigene an.</p>':'');
+ renderHist()}
+function renderHist(){const c=C(),h=$('#hist');
+ h.hidden=!c.history.length;
+ h.innerHTML=`<summary>Frühere Einteilungen (${c.history.length})</summary><ul>${c.history.map((x,i)=>`<li>${new Date(x.t).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} – ${x.groups.length} Gruppen <button class="chip" data-h="${i}" style="min-height:32px;padding:2px 10px">Anzeigen</button></li>`).join('')}</ul>`}
+function renderKlasse(){const c=C();$('#kName').value=c.name;$('#kList').value=c.students.map(s=>s.name).join('\n');$('#kCnt').textContent=c.students.length+' Personen';$('#kDel').disabled=false}
+function renderAus(){const c=C(),L=c.history[0];
+ $('#lastChk').innerHTML=!L?'':L.bad&&L.bad.length?`<div class="warn"><b>Letzte Auslosung (${new Date(L.t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} Uhr): nicht alle Regeln erfüllbar.</b> Bei dieser Gruppenzahl passen sie nicht gleichzeitig. Betroffen: ${L.bad.map(b=>b.map(id=>esc(nm(c,id))).join(' · ')).join('; ')}. Mehr Gruppen wählen oder Regeln lockern.</div>`
+  :`<p class="hint" style="margin:0 0 12px">Letzte Auslosung (${new Date(L.t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} Uhr): ${L.set?`alle Regeln von „${esc(L.set)}“ eingehalten.`:'ohne Ausschluss-Set.'}</p>`;if(!c.sets.some(s=>s.id===curSet))curSet=(c.sets.find(s=>s.id===c.cfg.set)||c.sets[0]||{}).id;
+ const s=c.sets.find(x=>x.id===curSet);
+ $('#sets').innerHTML=c.sets.map(x=>`<button class="chip${x.id===curSet?' on':''}" data-set="${esc(x.id)}">${esc(x.name)} · ${x.rules.length}</button>`).join('')+'<button class="chip" id="newSet">+ Neues Set</button>';
+ $('#setEdit').innerHTML=s?`<label>Name des Sets<input id="setName" value="${esc(s.name)}"></label>
+ <h3>Regeln</h3>${s.rules.length?`<ul class="rules">${s.rules.map((r,i)=>`<li><span>${r.map(id=>'<b>'+esc(nm(c,id))+'</b>').join(' · ')} <span style="color:var(--mut)">nicht zusammen</span></span><button class="x" data-del="${i}" aria-label="Regel löschen">✕</button></li>`).join('')}</ul>`:'<p class="hint">Noch keine Regel. Rechts Personen antippen und hinzufügen.</p>'}
+ <div class="row2"><button class="btn" id="setDup">Set kopieren</button><button class="btn" id="setDel">Set löschen</button></div>`:'<p class="hint">Kein Set vorhanden.</p>';
+ $('#pick').innerHTML=c.students.map(x=>`<button class="chip${pick.includes(x.id)?' on':''}" data-pk="${esc(x.id)}">${esc(x.name)}</button>`).join('')||'<span class="hint">Noch keine Namen.</span>';
+ $('#addRule').disabled=pick.length<2||!s;$('#addRule').textContent=pick.length>1?`Regel hinzufügen (${pick.length})`:'Regel hinzufügen'}
+function render(){renderTop();if(tab==='los'){renderCtl();renderRes()}if(tab==='klasse')renderKlasse();if(tab==='aus')renderAus()}
+
+/* ---------- Ereignisse ---------- */
+function go(t){tab=t;try{if(location.hash!=='#'+t)history.replaceState(null,'','#'+t)}catch(e){}render();window.scrollTo(0,0)}
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)};
+$('#selK').onchange=e=>{if(anim>0)clearTimeout(anim);anim=null;blank=false;S.active=e.target.value;shown=C().history[0]||null;pick=[];curSet=null;save();render()};
+$('#neuK').onclick=async()=>{if(!await ask('Neue Klasse','<label>Name der Klasse<input id="nk" placeholder="z. B. 7d"></label>','Anlegen'))return;
+ const c=newClass($('#nk').value.trim()||'Neue Klasse');S.classes.push(c);S.active=c.id;shown=null;save();go('klasse');$('#kList').focus()};
+$('.seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;C().cfg.mode=b.dataset.m;save();renderCtl()};
+const step=d=>{const f=C().cfg,k=f.mode==='count'?'count':'size';f[k]=Math.min(30,Math.max(1,(f[k]|0)+d));save();renderCtl()};
+$('#minus').onclick=()=>step(-1);$('#plus').onclick=()=>step(1);
+$('#rest').onchange=e=>{C().cfg.rest=e.target.value;save();renderCtl()};
+$('#setSel').onchange=e=>{C().cfg.set=e.target.value||null;save()};
+$('#avoid').onchange=e=>{C().cfg.avoid=e.target.checked;save()};
+$('#speaker').onchange=e=>{C().cfg.speaker=e.target.checked;save()};
+$('#pres').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const c=C(),id=b.dataset.p;c.absent=c.absent.includes(id)?c.absent.filter(x=>x!==id):[...c.absent,id];save();renderCtl()};
+$('#allIn').onclick=()=>{C().absent=[];save();renderCtl()};
+function doDraw(){if(anim)return;const c=C(),r=draw(c);if(!r)return;blank=false;
+ if(innerWidth<860&&!document.body.classList.contains('beam'))$('#res').scrollIntoView({behavior:'smooth'});
+ const fin=()=>{anim=null;r.t=Date.now();c.history.unshift(r);c.history=c.history.slice(0,10);shown=r;save();renderRes()};
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return fin();
+ const pool=r.groups.flat(),el=$('#res');
+ el.innerHTML=`<div class="bar"><div class="meta">${r.groups.length} ${r.groups.length===1?'Gruppe':'Gruppen'} · ${pool.length} Personen</div></div>
+ <div class="live"><div class="pulled"><span>Wird gemischt …</span></div></div>
+ <div class="grid lv">${r.groups.map((g,i)=>`<div class="grp">${head(i,g.length)}<ul>${g.map(()=>'<li class="spin"></li>').join('')}</ul></div>`).join('')}</div>`;
+ const lis=[...el.querySelectorAll('li.spin')];let t=0,d=55;
+ const tick=()=>{const p=shuffle(pool.slice());lis.forEach((li,i)=>li.textContent=nm(c,p[i]));t+=d;d=Math.min(240,d*1.09);anim=t<1900?setTimeout(tick,d):(fin(),null)};
+ anim=-1;tick()}
+$('#go').onclick=doDraw;
+$('#go2').onclick=()=>{if(anim)return;blank=true;renderRes();if(innerWidth<860)$('#res').scrollIntoView({behavior:'smooth'})};
+const asText=r=>{const c=C();return r.groups.map((g,i)=>`Gruppe ${i+1}: `+g.map((id,k)=>nm(c,id)+(r.sp&&k===0?' (Sprecher/in)':'')).join(', ')).join('\n')};
+async function copy(t,msg){try{await navigator.clipboard.writeText(t);toast(msg)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}a.remove();toast(ok?msg:'Kopieren nicht möglich')}}
+function exitBeam(){document.body.classList.remove('beam');try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}}
+$('#res').onclick=e=>{const id=e.target.id;
+ if(id==='again')doDraw();
+ if(id==='clear'){blank=true;renderRes()}
+ if(id==='drawNow')doDraw();
+ if(id==='cp'&&shown)copy(asText(shown),'Einteilung kopiert');
+ if(id==='beam'){document.body.classList.add('beam');try{const p=document.documentElement.requestFullscreen();p&&p.catch(()=>{})}catch(_){}}};
+$('#exitB').onclick=exitBeam;
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.body.classList.remove('beam')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')exitBeam();
+ if(!blank||anim||tab!=='los'||e.target.closest('input,textarea,select,dialog'))return;
+ const k=e.key;if(['ArrowRight','PageDown'].includes(k)||([' ','Enter'].includes(k)&&!e.target.closest('button'))){e.preventDefault();doDraw()}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;shown=C().history[+b.dataset.h];renderRes();$('#res').scrollIntoView({behavior:'smooth'})});
+
+/* Klasse */
+$('#kSave').onclick=()=>{const c=C(),names=$('#kList').value.split('\n').map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean);
+ const old=new Map(c.students.map(s=>[s.name,s.id])),seen=new Set();
+ c.students=names.filter(n=>!seen.has(n)&&seen.add(n)).map(n=>({id:old.get(n)||uid(),name:n}));
+ c.name=$('#kName').value.trim()||c.name;delete c.sample;fix(c);
+ c.history=c.history.filter(h=>h.groups.flat().every(id=>c.students.some(s=>s.id===id)));shown=c.history[0]||null;
+ save();render();toast(`${c.students.length} Personen gespeichert`+(names.length>seen.size?' (doppelte Namen entfernt)':''))};
+$('#kDup').onclick=()=>{const c=JSON.parse(JSON.stringify(C()));c.id=uid();c.name+=' (Kopie)';c.history=[];S.classes.push(c);S.active=c.id;shown=null;save();render();toast('Kopie angelegt')};
+$('#kDel').onclick=async()=>{const c=C();if(!await ask('Klasse löschen?',`<p>„${esc(c.name)}“ mit allen Ausschluss-Sets wird von diesem Gerät gelöscht.</p>`,'Löschen'))return;
+ S.classes=S.classes.filter(x=>x.id!==c.id);if(!S.classes.length)S.classes.push(newClass('Neue Klasse'));S.active=S.classes[0].id;shown=C().history[0]||null;save();render()};
+
+/* Ausschlüsse */
+$('#t-aus').addEventListener('click',async e=>{const c=C(),s=c.sets.find(x=>x.id===curSet),t=e.target.closest('button');if(!t)return;
+ if(t.dataset.set){curSet=t.dataset.set;renderAus()}
+ else if(t.id==='newSet'){if(!await ask('Neues Ausschluss-Set','<label>Name<input id="ns" placeholder="z. B. Sport oder Projekt"></label>','Anlegen'))return;
+  const n={id:uid(),name:$('#ns').value.trim()||'Neues Set',rules:[]};c.sets.push(n);curSet=n.id;save();renderAus()}
+ else if(t.id==='setDup'&&s){const n={id:uid(),name:s.name+' (Kopie)',rules:s.rules.map(r=>r.slice())};c.sets.push(n);curSet=n.id;save();renderAus()}
+ else if(t.id==='setDel'&&s){if(!await ask('Set löschen?',`<p>„${esc(s.name)}“ mit ${s.rules.length} Regeln löschen?</p>`,'Löschen'))return;
+  c.sets=c.sets.filter(x=>x.id!==s.id);if(c.cfg.set===s.id)c.cfg.set=c.sets[0]?c.sets[0].id:null;curSet=null;save();renderAus()}
+ else if(t.dataset.del!=null&&s){s.rules.splice(+t.dataset.del,1);save();renderAus()}
+ else if(t.dataset.pk){const id=t.dataset.pk;pick=pick.includes(id)?pick.filter(x=>x!==id):[...pick,id];renderAus()}
+ else if(t.id==='clrPick'){pick=[];renderAus()}
+ else if(t.id==='addRule'&&s&&pick.length>1){const key=[...pick].sort().join();if(s.rules.some(r=>[...r].sort().join()===key)){toast('Diese Regel gibt es schon');return}
+  s.rules.push(pick);toast('Regel hinzugefügt: '+pick.map(id=>nm(c,id)).join(' · '));pick=[];if(!c.cfg.set)c.cfg.set=s.id;save();renderAus()}});
+$('#t-aus').addEventListener('change',e=>{if(e.target.id!=='setName')return;const s=C().sets.find(x=>x.id===curSet);if(s){s.name=e.target.value.trim()||s.name;save();renderAus()}});
+
+/* Daten */
+const backup=()=>JSON.stringify({app:'gruppen-zufall',v:1,saved:new Date().toLocaleString('de-DE'),classes:S.classes},null,1);
+$('#bCopy').onclick=()=>copy(backup(),'Sicherung kopiert – z. B. in eine Notiz einfügen');
+let dl=null;
+$('#bDown').hidden=false;
+$('#bDown').onclick=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([backup()],{type:'application/json'}));a.download=`gruppen-zufall-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Sicherung wird gespeichert')};
+$('#impF').onchange=async e=>{const f=e.target.files[0];if(f){$('#imp').value=await f.text();$('#impMsg').textContent='Datei geladen: '+f.name}};
+function findClasses(o,d=0){if(!o||typeof o!=='object'||d>5)return null;if(Array.isArray(o.classes))return o.classes;for(const k in o){const r=findClasses(o[k],d+1);if(r)return r}return null}
+function convert(list){return list.map(x=>{if(!x||typeof x!=='object')return null;
+ if(Array.isArray(x.sets)){const c=fix(JSON.parse(JSON.stringify(x)));c.id=uid();return c}
+ const c=newClass(String(x.name||'Importierte Klasse')),map={};
+ (x.students||[]).forEach(s=>{const n=typeof s==='string'?s:s&&s.name;if(!n)return;const id=uid();c.students.push({id,name:String(n)});if(s&&s.id!=null)map[s.id]=id});
+ const ex=(x.excl||x.exclusions||[]).map(e=>[map[e.a],map[e.b]]).filter(r=>r[0]&&r[1]);
+ if(ex.length){const s={id:uid(),name:'Aus Sitzplan',rules:ex};c.sets.unshift(s);c.cfg.set=s.id}return c}).filter(c=>c&&c.students.length)}
+function doImport(replace){let o;const msg=$('#impMsg');try{o=JSON.parse($('#imp').value)}catch(e){msg.textContent='Das ist keine gültige Sicherung (kein JSON).';return}
+ const l=findClasses(o),cl=l?convert(l):[];if(!cl.length){msg.textContent='Keine Klassen mit Namen gefunden.';return}
+ if(replace)S.classes=cl;else S.classes.push(...cl);S.active=cl[0].id;shown=null;save();$('#imp').value='';
+ msg.textContent=`${cl.length} ${cl.length===1?'Klasse':'Klassen'} übernommen: `+cl.map(c=>`${c.name} (${c.students.length})`).join(', ');render()}
+$('#impAdd').onclick=()=>doImport(false);
+$('#impRep').onclick=async()=>{if(await ask('Alles ersetzen?','<p>Alle Klassen auf diesem Gerät werden durch die Sicherung ersetzt.</p>','Ersetzen'))doImport(true)};
+
+/* Start */
+shown=C().history[0]||null;
+const h=location.hash.slice(1);tab=['los','klasse','aus','daten'].includes(h)?h:'los';
+window.addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(['los','klasse','aus','daten'].includes(t)&&t!==tab){tab=t;render()}});
+render();
+if(!shown&&C().sample&&C().history.length===0)doDraw();
+}
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+</body>
+</html>
